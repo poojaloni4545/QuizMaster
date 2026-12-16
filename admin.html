@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Backend Question Uploader — QuizMaster</title>
+  <meta
+    name="description"
+    content="Upload CSV, PDF, JSON, or TXT question sets with automatic parsing and publish confirmation."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <a href="index.html" class="brand" aria-label="QuizMaster Home">
+        <span class="brand-icon" aria-hidden="true">&gt;_</span>
+        <span>QuizMaster</span>
+        <span class="brand-badge">Backend</span>
+      </a>
+
+      <nav class="nav-links" id="navLinks" aria-label="Primary navigation">
+        <a href="index.html" class="nav-link">Home</a>
+        <a href="quiz.html" class="nav-link">Take Quiz</a>
+        <a href="result.html" class="nav-link">My Results</a>
+        <a href="admin.html" class="nav-link active" aria-current="page">Upload Questions</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div id="navUserSlot"></div>
+        <button
+          type="button"
+          class="theme-toggle"
+          id="themeToggle"
+          aria-label="Toggle color theme"
+          aria-pressed="false"
+        >
+          ☾ Dark
+        </button>
+        <button
+          type="button"
+          class="nav-toggle"
+          id="navToggle"
+          aria-label="Toggle navigation menu"
+          aria-expanded="false"
+          aria-controls="navLinks"
+        >
+          ☰
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <div class="container">
+      <div class="section-header">
+        <div>
+          <h1 class="section-title">Upload Question Set &amp; Manage Bank</h1>
+          <p class="section-subtitle">
+            Upload a <strong>CSV</strong>, <strong>PDF</strong>, <strong>JSON</strong>, or <strong>TXT</strong> file—all questions are accepted automatically and you confirm before publishing.
+          </p>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:0.55rem;">
+          <button type="button" class="btn btn-secondary btn-sm" id="downloadSampleCsvBtn">
+            Sample CSV
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" id="downloadSampleJsonBtn">
+            Sample JSON
+          </button>
+          <button type="button" class="btn btn-primary btn-sm" id="exportJsonBtn">
+            Export Uploaded JSON
+          </button>
+        </div>
+      </div>
+
+      <!-- ================================================================
+           AUTO-EXTRACTING BULK UPLOADER (CSV, PDF, JSON, TXT)
+           ================================================================ -->
+      <section class="glass-card panel-card" style="margin-bottom:1.5rem;" aria-labelledby="bulkUploadHeading">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.65rem; margin-bottom:1rem;">
+          <div>
+            <h2 id="bulkUploadHeading" style="font-size:1.25rem; font-weight:700;">
+              Auto-Upload Question Set (CSV / PDF / JSON / TXT)
+            </h2>
+            <p style="font-size:0.88rem; color:var(--text-muted);">
+              No manual typing required. Drop or select your file and we automatically extract every question and ask you when to publish.
+            </p>
+          </div>
+          <span class="pill pill-accent" id="bulkPreviewPill">Ready for file upload</span>
+        </div>
+
+        <div class="admin-grid" style="gap:1.25rem;">
+          <div>
+            <div class="form-group">
+              <label for="bulkDomainSelect" class="form-label">Target Domain</label>
+              <select id="bulkDomainSelect" class="form-select"></select>
+            </div>
+
+            <div class="form-group" id="bulkNewDomainGroup" hidden>
+              <label for="bulkNewDomainInput" class="form-label">New Custom Domain Name</label>
+              <input
+                type="text"
+                id="bulkNewDomainInput"
+                class="form-input"
+                placeholder="e.g. C++ Programming, React, SQL, DevOps"
+              />
+            </div>
+
+            <div class="form-group">
+              <label style="display:flex; align-items:center; gap:0.5rem; font-size:0.86rem; color:var(--text-secondary); cursor:pointer;">
+                <input type="checkbox" id="bulkForceDomainCheck" checked style="accent-color:var(--accent-indigo);" />
+                <span>Assign all uploaded questions to the target domain above</span>
+              </label>
+            </div>
+
+            <div
+              id="dropZone"
+              style="
+                border: 2px dashed var(--border-accent);
+                border-radius: var(--radius-md);
+                padding: 1.25rem;
+                text-align: center;
+                background: var(--bg-surface);
+                cursor: pointer;
+                transition: var(--transition-fast);
+              "
+            >
+              <div style="font-weight:700; font-size:0.95rem; margin-bottom:0.3rem;">
+                Click or Drag &amp; Drop CSV / PDF / JSON / TXT File Here
+              </div>
+              <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:0.75rem;">
+                Automatically parses all questions &amp; prompts you to publish
+              </div>
+              <input
+                type="file"
+                id="bulkFileInput"
+                accept=".csv,.pdf,.json,.txt,text/csv,application/pdf,application/json,text/plain"
+                class="form-input"
+                aria-label="Upload CSV, PDF, JSON, or TXT question file"
+              />
+            </div>
+          </div>
+
+          <div>
+            <div class="form-group">
+              <label for="bulkPasteInput" class="form-label">
+                <span>Or Paste Questions Text / CSV / JSON Directly</span>
+                <button type="button" class="btn btn-ghost btn-sm" id="clearBulkBtn">Clear</button>
+              </label>
+              <textarea
+                id="bulkPasteInput"
+                class="form-textarea"
+                style="font-family:var(--font-mono); font-size:0.8rem; min-height:155px;"
+                placeholder="Paste MCQ text, CSV rows, or JSON array here...&#10;&#10;Example text/PDF format:&#10;1. Which structure uses LIFO?&#10;A) Queue  B) Stack  C) Tree  D) Graph&#10;Answer: B"
+              ></textarea>
+              <div class="form-error" id="errBulkUpload"></div>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.75rem;">
+              <span style="font-size:0.8rem; color:var(--text-muted);" id="bulkParseSummary">
+                Supports CSV (comma/semicolon/tab), PDF text MCQs, JSON arrays, and numbered text.
+              </span>
+              <button type="button" class="btn btn-primary" id="uploadSetBtn">
+                Extract &amp; Publish →
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Staged Questions Banner (shown when user chooses Review First) -->
+        <div
+          id="stagedPreviewBox"
+          hidden
+          style="margin-top:1.25rem; padding:1rem 1.15rem; border-radius:var(--radius-md); border:1px solid var(--success-border); background:var(--success-bg);"
+        >
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.75rem; margin-bottom:0.75rem;">
+            <div>
+              <strong id="stagedTitle" style="font-size:1rem;">0 Questions Ready to Publish</strong>
+              <div id="stagedSubtitle" style="font-size:0.84rem; color:var(--text-secondary);"></div>
+            </div>
+            <div style="display:flex; gap:0.55rem; flex-wrap:wrap;">
+              <button type="button" class="btn btn-ghost btn-sm" id="discardStagedBtn">Discard</button>
+              <button type="button" class="btn btn-primary btn-sm" id="publishStagedBtn">
+                Publish All Now →
+              </button>
+            </div>
+          </div>
+          <div id="stagedPreviewList" class="bank-list" style="max-height:260px;"></div>
+        </div>
+      </section>
+
+      <div class="admin-grid">
+        <!-- Single Question Form -->
+        <section class="glass-card panel-card" aria-labelledby="formHeading">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; margin-bottom:1.1rem;">
+            <h2 id="formHeading" style="font-size:1.2rem; font-weight:700;">Add / Edit Single Question</h2>
+            <span class="pill pill-accent" id="formModePill">Create Mode</span>
+          </div>
+
+          <form id="questionForm" novalidate>
+            <input type="hidden" id="editingQuestionId" value="" />
+
+            <div class="form-group">
+              <label for="categorySelect" class="form-label">Target Domain</label>
+              <select id="categorySelect" class="form-select" required></select>
+              <div class="form-error" id="errCategory"></div>
+            </div>
+
+            <div class="form-group" id="singleNewDomainGroup" hidden>
+              <label for="singleNewDomainInput" class="form-label">New Custom Domain Name</label>
+              <input
+                type="text"
+                id="singleNewDomainInput"
+                class="form-input"
+                placeholder="e.g. C++ Programming, React, Cloud"
+              />
+            </div>
+
+            <div class="form-group">
+              <div class="form-label">
+                <label for="questionInput">Question Prompt (supports <code>`inline code`</code>)</label>
+                <button type="button" class="btn btn-ghost btn-sm" id="insertCodeSnippetBtn">
+                  + Wrap `code`
+                </button>
+              </div>
+              <textarea
+                id="questionInput"
+                class="form-textarea"
+                placeholder="e.g. What is the worst-case time complexity of Binary Search?"
+                required
+              ></textarea>
+              <div class="form-error" id="errQuestion"></div>
+
+              <div class="question-preview-box" aria-live="polite">
+                <span style="font-size:0.74rem; color:var(--text-muted); display:block; margin-bottom:0.2rem;">
+                  Live Preview:
+                </span>
+                <div id="questionPreview">Start typing to preview formatted code...</div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <div class="form-label">
+                <span>Answer Options (select the correct answer)</span>
+              </div>
+
+              <div class="option-input-row">
+                <input type="text" id="opt0" class="form-input" placeholder="Option A" required aria-label="Option A" />
+                <label class="correct-radio-label">
+                  <input type="radio" name="correctOption" value="0" checked /> Correct
+                </label>
+              </div>
+              <div class="option-input-row">
+                <input type="text" id="opt1" class="form-input" placeholder="Option B" required aria-label="Option B" />
+                <label class="correct-radio-label">
+                  <input type="radio" name="correctOption" value="1" /> Correct
+                </label>
+              </div>
+              <div class="option-input-row">
+                <input type="text" id="opt2" class="form-input" placeholder="Option C" required aria-label="Option C" />
+                <label class="correct-radio-label">
+                  <input type="radio" name="correctOption" value="2" /> Correct
+                </label>
+              </div>
+              <div class="option-input-row">
+                <input type="text" id="opt3" class="form-input" placeholder="Option D" required aria-label="Option D" />
+                <label class="correct-radio-label">
+                  <input type="radio" name="correctOption" value="3" /> Correct
+                </label>
+              </div>
+              <div class="form-error" id="errOptions"></div>
+            </div>
+
+            <div class="form-group">
+              <label for="explanationInput" class="form-label">Explanation (Optional)</label>
+              <textarea
+                id="explanationInput"
+                class="form-textarea"
+                style="min-height:68px;"
+                placeholder="Explain why the correct answer is right."
+              ></textarea>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:0.7rem;">
+              <button type="submit" class="btn btn-primary" id="saveQuestionBtn">
+                Save Question
+              </button>
+              <button type="button" class="btn btn-ghost" id="resetFormBtn">
+                Reset
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Question Bank Explorer -->
+        <section class="glass-card panel-card" aria-labelledby="bankHeading">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.65rem; margin-bottom:1rem;">
+            <h2 id="bankHeading" style="font-size:1.2rem; font-weight:700;">Question Bank Explorer</h2>
+            <span class="pill" id="bankStatsPill">0 Questions</span>
+          </div>
+
+          <div class="admin-toolbar">
+            <select id="filterCategorySelect" class="select-control" aria-label="Filter by domain"></select>
+
+            <select id="filterSourceSelect" class="select-control" aria-label="Filter by source">
+              <option value="custom">Uploaded / Custom Only</option>
+              <option value="all">All (Built-in + Uploaded)</option>
+            </select>
+
+            <input
+              type="search"
+              id="searchQuestionsInput"
+              class="form-input"
+              style="flex:1; min-width:160px;"
+              placeholder="Search questions..."
+              aria-label="Search questions"
+            />
+          </div>
+
+          <div style="display:flex; justify-content:flex-end; margin-bottom:0.75rem;" id="clearDomainSetWrap" hidden>
+            <button type="button" class="btn btn-danger btn-sm" id="clearDomainSetBtn">
+              Delete All Uploaded in Selected Domain
+            </button>
+          </div>
+
+          <div class="bank-list" id="bankList"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>QuizMaster — Auto Question Set Uploader</span>
+      <span>CSV • PDF • JSON • TXT</span>
+    </div>
+  </footer>
+
+  <!-- Publish Confirmation Modal (Asked Automatically After Upload) -->
+  <div
+    class="modal-backdrop"
+    id="publishModal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="publishModalTitle"
+  >
+    <div class="glass-card modal-dialog" style="max-width:560px;">
+      <h3 id="publishModalTitle" class="modal-title">Ready to Publish Question Set?</h3>
+      <p class="modal-body" id="publishModalBody" style="margin-bottom:0.9rem;"></p>
+
+      <div
+        id="publishModalSample"
+        class="bank-list"
+        style="max-height:220px; margin-bottom:1.15rem;"
+      ></div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="reviewBeforePublishBtn">
+          Review List First
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" id="confirmPublishBtn">
+          Yes, Publish All Questions
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div
+    class="modal-backdrop"
+    id="deleteModal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="deleteModalTitle"
+  >
+    <div class="glass-card modal-dialog">
+      <h3 id="deleteModalTitle" class="modal-title">Delete Question?</h3>
+      <p class="modal-body" id="deleteModalBody">
+        Are you sure you want to permanently remove this uploaded question?
+      </p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="cancelDeleteBtn">Cancel</button>
+        <button type="button" class="btn btn-danger btn-sm" id="confirmDeleteBtn">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <!-- PDF.js for client-side PDF text extraction -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/questions.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

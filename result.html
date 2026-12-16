@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Results &amp; Analytics — QuizMaster</title>
+  <meta name="description" content="Detailed Computer Engineering quiz scorecard, analytics, and attempt review." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <a href="index.html" class="brand" aria-label="QuizMaster Home">
+        <span class="brand-icon" aria-hidden="true">&gt;_</span>
+        <span>QuizMaster</span>
+        <span class="brand-badge">Analytics</span>
+      </a>
+
+      <nav class="nav-links" id="navLinks" aria-label="Primary navigation">
+        <a href="index.html" class="nav-link">Home</a>
+        <a href="quiz.html" class="nav-link">Take Quiz</a>
+        <a href="result.html" class="nav-link active" aria-current="page">My Results</a>
+        <a href="admin.html" class="nav-link">Upload Questions</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div id="navUserSlot"></div>
+        <button
+          type="button"
+          class="theme-toggle"
+          id="themeToggle"
+          aria-label="Toggle color theme"
+          aria-pressed="false"
+        >
+          ☾ Dark
+        </button>
+        <button
+          type="button"
+          class="nav-toggle"
+          id="navToggle"
+          aria-label="Toggle navigation menu"
+          aria-expanded="false"
+          aria-controls="navLinks"
+        >
+          ☰
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <div class="container">
+      <div id="resultRoot">
+        <!-- Populated dynamically -->
+      </div>
+
+      <!-- Full Quiz History Viewer -->
+      <section class="section" aria-labelledby="resultHistoryHeading">
+        <div class="section-header">
+          <div>
+            <h2 id="resultHistoryHeading" class="section-title">Saved Attempt History</h2>
+            <p class="section-subtitle">
+              Click any previous attempt to inspect its full question-by-question breakdown.
+            </p>
+          </div>
+          <button type="button" class="btn btn-danger btn-sm" id="clearHistoryBtn">
+            Clear All History
+          </button>
+        </div>
+
+        <div class="glass-card history-card">
+          <div class="best-scores-row" id="bestScoresRow"></div>
+          <div id="historyTableContainer"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>QuizMaster — Scorecard &amp; Telemetry</span>
+      <span>Persisted via LocalStorage</span>
+    </div>
+  </footer>
+
+  <!-- Confirmation Modal -->
+  <div
+    class="modal-backdrop"
+    id="confirmModal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="confirmModalTitle"
+  >
+    <div class="glass-card modal-dialog">
+      <h3 id="confirmModalTitle" class="modal-title">Clear All Quiz History?</h3>
+      <p class="modal-body">
+        This permanently removes all past attempts and All-Time Best Scores from your browser storage.
+      </p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="cancelClearBtn">Cancel</button>
+        <button type="button" class="btn btn-danger btn-sm" id="confirmClearBtn">Clear History</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/storage.js"></script>
+  <script src="js/questions.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      const navToggle = document.getElementById("navToggle");
+      const navLinks = document.getElementById("navLinks");
+      const resultRoot = document.getElementById("resultRoot");
+      const bestScoresRow = document.getElementById("bestScoresRow");
+      const historyTableContainer = document.getElementById("historyTableContainer");
+      const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+      const confirmModal = document.getElementById("confirmModal");
+      const cancelClearBtn = document.getElementById("cancelClearBtn");
+      const confirmClearBtn = document.getElementById("confirmClearBtn");
+
+      navToggle.addEventListener("click", () => {
+        const isOpen = navLinks.classList.toggle("open");
+        navToggle.setAttribute("aria-expanded", String(isOpen));
+      });
+
+      function getPerformanceProfile(pct) {
+        if (pct >= 90) {
+          return {
+            badge: "Principal Systems Architect",
+            pillClass: "pill-success",
+            message: "Exceptional engineering precision. Zero-downtime mastery across core concepts."
+          };
+        }
+        if (pct >= 75) {
+          return {
+            badge: "Senior Staff Engineer",
+            pillClass: "pill-success",
+            message: "Production-ready command of the fundamentals. Minor edge cases left to polish."
+          };
+        }
+        if (pct >= 55) {
+          return {
+            badge: "Full-Stack Developer",
+            pillClass: "pill-accent",
+            message: "Solid foundation! Review the missed explanations below to level up your score."
+          };
+        }
+        if (pct >= 35) {
+          return {
+            badge: "Junior Engineer",
+            pillClass: "pill-warning",
+            message: "Debugging required — revisit the core internals and run another timed sprint."
+          };
+        }
+        return {
+          badge: "Stack Overflow Explorer",
+          pillClass: "pill-danger",
+          message: "Compile errors detected! Inspect the question breakdown below and try again."
+        };
+      }
+
+      function resolveTargetAttempt() {
+        const params = new URLSearchParams(window.location.search);
+        const attemptId = params.get("attemptId");
+        if (attemptId) {
+          const found = QuizStorage.getAttemptById(attemptId);
+          if (found) return { attempt: found, isNewBest: false };
+        }
+        const last = QuizStorage.getLastResult();
+        if (last && last.attempt) return last;
+
+        const history = QuizStorage.getHistory();
+        if (history.length > 0) return { attempt: history[0], isNewBest: false };
+        return null;
+      }
+
+      function renderResult() {
+        const snapshot = resolveTargetAttempt();
+
+        if (!snapshot || !snapshot.attempt) {
+          resultRoot.innerHTML = `
+            <div class="glass-card empty-state" style="padding:3.5rem 1.5rem;">
+              <div class="empty-state-icon">[ NO_RESULT_FOUND ]</div>
+              <h1>No Completed Quiz Yet</h1>
+              <p>
+                Complete an assessment in any Computer Engineering track to view your scorecard, rank badge, and question-by-question review.
+              </p>
+              <a href="index.html#categories" class="btn btn-primary">Start a Quiz →</a>
+            </div>
+          `;
+          return;
+        }
+
+        const { attempt, isNewBest } = snapshot;
+        const profile = getPerformanceProfile(attempt.percentage);
+        const bestForCat = QuizStorage.getBestScore(attempt.categoryId);
+
+        const radius = 68;
+        const circumference = 2 * Math.PI * radius;
+        const dashOffset = circumference - (attempt.percentage / 100) * circumference;
+
+        const reviewHtml =
+          attempt.review && attempt.review.length > 0
+            ? attempt.review
+                .map((item, idx) => {
+                  let statusPill = `<span class="pill pill-danger">Incorrect</span>`;
+                  if (item.isCorrect) statusPill = `<span class="pill pill-success">Correct (+1)</span>`;
+                  else if (item.timedOut) statusPill = `<span class="pill pill-warning">Timed Out</span>`;
+
+                  const userChoiceText =
+                    item.selectedText !== null && item.selectedText !== undefined
+                      ? QuizBank.formatText(item.selectedText)
+                      : "<span style='color:var(--warning);'>No answer submitted</span>";
+
+                  return `
+                    <article class="review-item">
+                      <div class="review-item-head">
+                        <span style="font-family:var(--font-mono); font-size:0.82rem; color:var(--text-muted);">
+                          Q${idx + 1}
+                        </span>
+                        ${statusPill}
+                      </div>
+                      <div style="font-weight:600; margin-bottom:0.45rem;">
+                        ${QuizBank.formatText(item.question)}
+                      </div>
+                      <div class="review-answers">
+                        <div>
+                          <span style="color:var(--text-muted); font-size:0.78rem;">Your Answer:</span>
+                          <div>${userChoiceText}</div>
+                        </div>
+                        <div>
+                          <span style="color:var(--text-muted); font-size:0.78rem;">Correct Answer:</span>
+                          <div style="color:var(--text-success); font-weight:600;">${QuizBank.formatText(item.correctText)}</div>
+                        </div>
+                      </div>
+                      ${
+                        item.explanation
+                          ? `<p style="margin-top:0.65rem; font-size:0.84rem; color:var(--text-muted); border-top:1px solid var(--border-subtle); padding-top:0.55rem;">
+                               <strong>Explanation:</strong> ${QuizBank.formatText(item.explanation)}
+                             </p>`
+                          : ""
+                      }
+                    </article>
+                  `;
+                })
+                .join("")
+            : `<p style="color:var(--text-muted);">Detailed review data is unavailable for this attempt.</p>`;
+
+        resultRoot.innerHTML = `
+          <section class="glass-card result-hero" aria-labelledby="resultTitle">
+            <div class="score-gauge" aria-label="Score percentage ${attempt.percentage}%">
+              <svg viewBox="0 0 164 164" aria-hidden="true">
+                <defs>
+                  <linearGradient id="scoreGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#6366f1" />
+                    <stop offset="55%" stop-color="#8b5cf6" />
+                    <stop offset="100%" stop-color="#22d3ee" />
+                  </linearGradient>
+                </defs>
+                <circle class="score-gauge-track" cx="82" cy="82" r="${radius}"></circle>
+                <circle
+                  class="score-gauge-fill"
+                  cx="82"
+                  cy="82"
+                  r="${radius}"
+                  stroke-dasharray="${circumference}"
+                  stroke-dashoffset="${dashOffset}"
+                ></circle>
+              </svg>
+              <div class="score-gauge-center">
+                <div class="score-percent">${attempt.percentage}%</div>
+                <div class="score-fraction">${attempt.score} / ${attempt.total}</div>
+              </div>
+            </div>
+
+            <div>
+              <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+                <span class="pill pill-accent">${QuizBank.escapeHtml(attempt.categoryName)}</span>
+                <span class="pill ${profile.pillClass}">${QuizBank.escapeHtml(profile.badge)}</span>
+                ${
+                  attempt.status === "exited"
+                    ? `<span class="pill pill-warning">Saved on Exit (${attempt.attemptedCount ?? attempt.total}/${attempt.total} Attempted)</span>`
+                    : `<span class="pill pill-success">Completed</span>`
+                }
+                ${isNewBest ? `<span class="pill pill-success">★ New Personal Best!</span>` : ""}
+              </div>
+
+              <h1 id="resultTitle" class="section-title" style="margin-bottom:0.35rem;">
+                ${attempt.status === "exited" ? "Progress Saved on Exit" : "Assessment Complete"}
+              </h1>
+              <p style="color:var(--text-secondary); margin-bottom:1rem;">
+                ${QuizBank.escapeHtml(profile.message)}
+              </p>
+
+              <div class="result-metrics-grid">
+                <div class="metric-box">
+                  <div class="metric-label">Attempted</div>
+                  <div class="metric-value">${attempt.attemptedCount ?? attempt.total} / ${attempt.total}</div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label">Correct Answers</div>
+                  <div class="metric-value" style="color:var(--success);">${attempt.correctCount}</div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label">Incorrect / Left</div>
+                  <div class="metric-value" style="color:var(--danger);">${attempt.incorrectCount}</div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label">Final Score</div>
+                  <div class="metric-value">${attempt.score} / ${attempt.total}</div>
+                </div>
+              </div>
+
+              <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.85rem; margin-top:1.35rem;">
+                <div style="display:flex; flex-wrap:wrap; gap:0.7rem;">
+                  <a href="quiz.html?category=${encodeURIComponent(attempt.categoryId)}&count=${attempt.total}" class="btn btn-primary">
+                    Retake Quiz
+                  </a>
+                  <a href="index.html#categories" class="btn btn-secondary">Back to Home</a>
+                  <a href="admin.html" class="btn btn-ghost">Add Questions</a>
+                </div>
+                <span style="font-size:0.84rem; color:var(--text-muted);">
+                  ${attempt.userName ? `Player: <strong>${QuizBank.escapeHtml(attempt.userName)}</strong> • ` : ""}
+                  Category Best: <strong>${bestForCat ? `${bestForCat.percentage}% (${bestForCat.score}/${bestForCat.total})` : "—"}</strong>
+                  • ${QuizBank.escapeHtml(QuizBank.formatDate(attempt.completedAt))}
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <section class="glass-card panel-card" aria-labelledby="breakdownHeading">
+            <h2 id="breakdownHeading" class="section-title" style="font-size:1.35rem; margin-bottom:1rem;">
+              Question-by-Question Review
+            </h2>
+            <div class="review-list">${reviewHtml}</div>
+          </section>
+        `;
+      }
+
+      function renderHistory() {
+        const history = QuizStorage.getHistory();
+        const bestScores = QuizStorage.getBestScores();
+        const categories = QuizBank.getCategories();
+
+        clearHistoryBtn.disabled = history.length === 0;
+
+        bestScoresRow.innerHTML = categories
+          .map((cat) => {
+            const best = bestScores[cat.id];
+            return `
+              <div class="best-score-tile">
+                <span class="best-score-cat">${QuizBank.escapeHtml(cat.name)}</span>
+                <span class="best-score-val">${best ? `${best.percentage}%` : "—"}</span>
+                <span style="font-size:0.75rem; color:var(--text-muted);">
+                  ${best ? `${best.score}/${best.total} pts` : "No attempts"}
+                </span>
+              </div>
+            `;
+          })
+          .join("");
+
+        if (history.length === 0) {
+          historyTableContainer.innerHTML = `
+            <div class="empty-state">
+              <div class="empty-state-icon">[ EMPTY_LOG ]</div>
+              <h3>No Attempt History</h3>
+              <p>Your completed quizzes will appear here automatically.</p>
+            </div>
+          `;
+          return;
+        }
+
+        historyTableContainer.innerHTML = `
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th>Status</th>
+                  <th>Attempted</th>
+                  <th>Score</th>
+                  <th>Accuracy</th>
+                  <th>Saved</th>
+                  <th>Inspect</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${history
+                  .map((att) => {
+                    const pillCls =
+                      att.percentage >= 75
+                        ? "pill-success"
+                        : att.percentage >= 50
+                        ? "pill-warning"
+                        : "pill-danger";
+                    const statusBadge =
+                      att.status === "exited"
+                        ? `<span class="pill pill-warning">Exited Early</span>`
+                        : `<span class="pill pill-success">Completed</span>`;
+                    const attemptedVal = att.attemptedCount !== undefined ? att.attemptedCount : att.total;
+                    return `
+                      <tr>
+                        <td><strong>${QuizBank.escapeHtml(att.categoryName)}</strong></td>
+                        <td>${statusBadge}</td>
+                        <td>${attemptedVal} / ${att.total}</td>
+                        <td><code>${att.score} / ${att.total}</code></td>
+                        <td><span class="pill ${pillCls}">${att.percentage}%</span></td>
+                        <td>${QuizBank.escapeHtml(QuizBank.formatDate(att.completedAt))}</td>
+                        <td>
+                          <a href="result.html?attemptId=${encodeURIComponent(att.id)}" class="btn btn-ghost btn-sm">
+                            View
+                          </a>
+                        </td>
+                      </tr>
+                    `;
+                  })
+                  .join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      clearHistoryBtn.addEventListener("click", () => {
+        confirmModal.classList.add("open");
+        confirmClearBtn.focus();
+      });
+
+      cancelClearBtn.addEventListener("click", () => {
+        confirmModal.classList.remove("open");
+      });
+
+      confirmModal.addEventListener("click", (e) => {
+        if (e.target === confirmModal) confirmModal.classList.remove("open");
+      });
+
+      confirmClearBtn.addEventListener("click", () => {
+        QuizStorage.clearHistory();
+        confirmModal.classList.remove("open");
+        renderResult();
+        renderHistory();
+      });
+
+      renderResult();
+      renderHistory();
+    })();
+  </script>
+</body>
+</html>

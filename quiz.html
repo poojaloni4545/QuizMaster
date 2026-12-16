@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quiz Assessment — QuizMaster</title>
+  <meta name="description" content="Timed interactive Computer Engineering quiz session." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <a href="index.html" class="brand" aria-label="QuizMaster Home">
+        <span class="brand-icon" aria-hidden="true">&gt;_</span>
+        <span>QuizMaster</span>
+        <span class="brand-badge">Live Quiz</span>
+      </a>
+
+      <nav class="nav-links" id="navLinks" aria-label="Primary navigation">
+        <a href="index.html" class="nav-link">Home</a>
+        <a href="quiz.html" class="nav-link active" aria-current="page">Take Quiz</a>
+        <a href="result.html" class="nav-link">My Results</a>
+        <a href="admin.html" class="nav-link">Upload Questions</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div id="navUserSlot"></div>
+        <button
+          type="button"
+          class="theme-toggle"
+          id="themeToggle"
+          aria-label="Toggle color theme"
+          aria-pressed="false"
+        >
+          ☾ Dark
+        </button>
+        <button
+          type="button"
+          class="nav-toggle"
+          id="navToggle"
+          aria-label="Toggle navigation menu"
+          aria-expanded="false"
+          aria-controls="navLinks"
+        >
+          ☰
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <div class="container">
+      <!-- Fallback Category Selector (shown when visited without ?category=) -->
+      <section id="categoryPickerSection" class="quiz-shell" hidden aria-labelledby="pickerTitle">
+        <div class="glass-card question-card">
+          <div class="section-header" style="margin-bottom:1.25rem;">
+            <div>
+              <h1 id="pickerTitle" class="section-title" style="margin-bottom:0.25rem;">Choose Domain &amp; Question Count</h1>
+              <p class="section-subtitle">
+                15 seconds per question. Pick how many questions you want to attempt (`10`, `25`, `50`, `100`).
+              </p>
+            </div>
+            <div class="quiz-config-bar">
+              <label for="pickerCountSelect">Questions:</label>
+              <select id="pickerCountSelect" class="select-control" aria-label="Number of questions">
+                <option value="10" selected>10 Questions</option>
+                <option value="25">25 Questions</option>
+                <option value="50">50 Questions</option>
+                <option value="100">100 Questions</option>
+                <option value="all">All Available</option>
+              </select>
+            </div>
+          </div>
+          <div class="categories-grid" id="quickPickerGrid"></div>
+        </div>
+      </section>
+
+      <!-- Active Quiz Interface -->
+      <section id="quizInterface" class="quiz-shell" hidden aria-label="Quiz assessment interface">
+        <!-- Top Bar -->
+        <div class="glass-card quiz-topbar">
+          <div class="quiz-meta-left">
+            <span class="quiz-category-label" id="quizCategoryLabel">Category</span>
+            <div class="quiz-progress-text" id="quizProgressText" aria-live="polite">
+              Question 1 of 10
+            </div>
+          </div>
+
+          <div class="quiz-meta-right">
+            <span class="pill pill-accent" id="answeredCounterPill">0 / 10 Answered</span>
+
+            <div class="timer-widget" aria-label="Question countdown timer">
+              <div class="timer-ring-wrap">
+                <svg class="timer-svg" viewBox="0 0 52 52" aria-hidden="true">
+                  <circle class="timer-track" cx="26" cy="26" r="21"></circle>
+                  <circle class="timer-progress" id="timerRing" cx="26" cy="26" r="21"></circle>
+                </svg>
+                <span class="timer-value" id="timerValue" aria-live="off">15</span>
+              </div>
+              <span style="font-size:0.78rem; color:var(--text-muted);">sec left</span>
+            </div>
+
+            <button type="button" class="btn btn-ghost btn-sm" id="exitQuizBtn">
+              Save &amp; Exit
+            </button>
+          </div>
+        </div>
+
+        <!-- Linear Progress Bar -->
+        <div
+          class="progress-bar-track"
+          role="progressbar"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="10"
+          id="progressBarTrack"
+        >
+          <div class="progress-bar-fill" id="progressBarFill"></div>
+        </div>
+
+        <!-- Question Card -->
+        <article class="glass-card question-card" aria-live="polite">
+          <div class="question-header-row">
+            <span class="pill" id="questionBadge">Question #1</span>
+            <span class="pill" id="questionSourceBadge">Built-in</span>
+          </div>
+
+          <h1 class="question-text" id="questionText">Loading question...</h1>
+
+          <div class="options-list" id="optionsList" role="radiogroup" aria-labelledby="questionText">
+            <!-- Options injected dynamically -->
+          </div>
+
+          <div id="feedbackBox" class="feedback-box" hidden aria-live="polite"></div>
+
+          <div class="quiz-controls">
+            <button type="button" class="btn btn-secondary" id="prevBtn">
+              ← Previous
+            </button>
+            <button type="button" class="btn btn-primary" id="nextBtn">
+              Next →
+            </button>
+          </div>
+        </article>
+
+        <!-- Keyboard Accessibility Legend -->
+        <div class="keyboard-hints" aria-label="Keyboard shortcuts">
+          <span><span class="kbd">1</span>–<span class="kbd">4</span> Select option</span>
+          <span><span class="kbd">Enter</span> or <span class="kbd">→</span> Next / Submit</span>
+          <span><span class="kbd">←</span> Previous question</span>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>QuizMaster — Timed Assessment Mode</span>
+      <span>+1 Mark per Correct Answer • 0 Negative Marking</span>
+    </div>
+  </footer>
+
+  <!-- Exit Confirmation Modal -->
+  <div
+    class="modal-backdrop"
+    id="exitModal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="exitModalTitle"
+  >
+    <div class="glass-card modal-dialog">
+      <h3 id="exitModalTitle" class="modal-title">Save Progress &amp; Exit?</h3>
+      <p class="modal-body">
+        Your score, attempted questions, and answers so far will be saved to your profile history before you leave.
+      </p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="stayQuizBtn">Resume Quiz</button>
+        <button type="button" class="btn btn-primary btn-sm" id="saveAndExitBtn">Save &amp; Exit</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/storage.js"></script>
+  <script src="js/questions.js"></script>
+  <script src="js/script.js"></script>
+</body>
+</html>
